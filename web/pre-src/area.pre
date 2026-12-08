@@ -1,3 +1,4 @@
+<div id="print-dimension-error" class="error-msg" role="alert" hidden></div>
 <div class="show-on-load" style="display: none">
   <script src="../scripts/aws-sdk-2.3.3.min.js"></script>
   <script src="../scripts/ol-3.15.1-custom.min.js"></script>
@@ -7,7 +8,19 @@
         /* For map-creation.js */
         "progress__connecting": "{{ progress__connecting }}",
         "progress__reading_osm": "{{ progress__reading_osm }}",
-        "progress__converting": "{{ progress__converting }}"
+        "progress__converting": "{{ progress__converting }}",
+        "progress__uploading": "{{ progress__uploading }}",
+        "conversion_error_unknown": "{{ conversion_error_unknown }}",
+        "conversion_error_too_large": "{{ conversion_error_too_large }}",
+        "conversion_error_too_many_nodes": "{{ conversion_error_too_many_nodes }}",
+        "invalid_print_dimensions": "{{ invalid_print_dimensions }}",
+        "area_adjustment_outside": "{{ area_adjustment_outside }}",
+        "map_scale_coverage": "{{ map_scale_coverage }}",
+        "unit_cm": "{{ unit_cm }}",
+        "meters": "{{ meters }}",
+        "yards": "{{ yards }}"
+        ,"history_save_failed": "{{ my_maps_save_failed }}"
+        ,"history_copy_link": "{{ my_maps_copy_link }}"
       }
     };
   </script>
@@ -75,18 +88,48 @@
         <option value="4200">1:4200</option>
         <option value="5600">1:5600 &ndash; {{ map_scale__5600 }}</option>
         <option value="7500">1:7500</option>
-        <option value="9999">1:9999 &ndash; {{ map_scale__9999 }}</option>
+        <option value="10000">1:10000</option>
+        <option value="13000">1:13000</option>
+        <option value="17000">1:17000</option>
+        <option value="23000">1:23000</option>
+        <option value="30000">1:30000</option>
+        <option value="40000">1:40000</option>
       </select>
+      <div class="map-scale-coverage" aria-live="polite"></div>
     </div>
   </div>
 
   <div class="row main-row">
     <div class="col col1">
-      <label>{{ map_content }}:</label>
+      <label for="content-mode">{{ map_content }}:</label>
     </div>
     <div class="col col2 content-selection-container">
-      <input id="exclude-buildings" type="checkbox" />
-      <label for="exclude-buildings">{{ exclude_buildings }}</label>
+      <select id="content-mode">
+        <option value="normal">{{ content_mode_normal }}</option>
+        <option value="no-buildings">{{ content_mode_no_buildings }}</option>
+        <option value="only-big-roads">{{ content_mode_only_big_roads }}</option>
+        <option value="only-named-roads">{{ content_mode_only_named_roads }}</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row main-row target-road-density-row" style="display: none">
+    <div class="col col1">
+      <label for="target-road-density-ui">{{ target_road_density_ui }}:</label>
+    </div>
+    <div class="col col2 content-selection-container">
+      <input id="target-road-density-ui" type="number" min="1" max="100" step="1" value="10" />
+      <span class="target-road-density-ui-hint">{{ target_road_density_ui_hint }}</span>
+    </div>
+  </div>
+
+  <div class="row main-row">
+    <div class="col col1">
+      <label>{{ location_marker }}:</label>
+    </div>
+    <div class="col col2 content-selection-container">
+      <input id="hide-location-marker" type="checkbox" />
+      <label for="hide-location-marker">{{ hide_location_marker }}</label>
     </div>
   </div>
 
@@ -138,13 +181,53 @@
 
     <div class="row main-row map-size-row">
       <div class="col col1">
-        <label for="map-size">{{ custom_map_size }}:</label>
+        <span>{{ custom_map_size }}:</span>
       </div>
       <div class="col col2">
-        <input id="map-size-input" pattern="[0-9]+(\.[0-9]+)?" required />
-        <span class="map-size-unit">{{ unit_cm }}</span>
+        <div class="single-input">
+          <label id="print-width-label" for="print-width-input">{{ print_width_x }}:</label>
+          <span class="dimension-unit"><input id="print-width-input" aria-labelledby="print-width-label print-width-cm-label" type="number" min="1" max="99.9" step="0.1" required /> <label id="print-width-cm-label" for="print-width-input">{{ unit_cm }}</label></span>
+          <span class="dimension-unit"><span class="dimension-equals" aria-hidden="true">=</span> <input id="print-width-inches" aria-labelledby="print-width-label print-width-inches-label" type="number" min="0.4" max="39.3" step="0.1" required /> <label id="print-width-inches-label" for="print-width-inches">{{ unit_inches }}</label></span>
+        </div>
+        <div class="single-input">
+          <label id="print-height-label" for="print-height-input">{{ print_height_y }}:</label>
+          <span class="dimension-unit"><input id="print-height-input" aria-labelledby="print-height-label print-height-cm-label" type="number" min="1" max="99.9" step="0.1" required /> <label id="print-height-cm-label" for="print-height-input">{{ unit_cm }}</label></span>
+          <span class="dimension-unit"><span class="dimension-equals" aria-hidden="true">=</span> <input id="print-height-inches" aria-labelledby="print-height-label print-height-inches-label" type="number" min="0.4" max="39.3" step="0.1" required /> <label id="print-height-inches-label" for="print-height-inches">{{ unit_inches }}</label></span>
+        </div>
       </div>
     </div>
+
+    <fieldset id="print-heights" class="row main-row print-heights-row hidden-for-2d" data-invalid="{{ invalid_print_heights }}" aria-describedby="print-heights-help">
+      <legend>{{ print_heights }}</legend>
+      <p id="print-heights-help">{{ print_heights_help }}</p>
+      <div class="height-input-row">
+        <label id="paths-height-label" for="paths-height-mm">{{ print_height_paths }}:</label>
+        <span class="height-unit"><input id="paths-height-mm" type="number" step="any" aria-labelledby="paths-height-label paths-height-mm-label" aria-describedby="print-heights-help paths-height-error" /> <label id="paths-height-mm-label" for="paths-height-mm">{{ unit_mm }}</label></span>
+        <span class="height-unit"><span aria-hidden="true">≈</span> <input id="paths-height-inches" type="number" step="0.05" aria-labelledby="paths-height-label paths-height-inches-label" aria-describedby="print-heights-help paths-height-error" /> <label id="paths-height-inches-label" for="paths-height-inches">{{ unit_inches }}</label></span>
+        <span id="paths-height-error" class="error-msg" role="alert" hidden></span>
+      </div>
+      <div class="height-input-row">
+        <label id="roads-height-label" for="roads-height-mm">{{ print_height_roads }}:</label>
+        <span class="height-unit"><input id="roads-height-mm" type="number" step="any" aria-labelledby="roads-height-label roads-height-mm-label" aria-describedby="print-heights-help roads-height-error" /> <label id="roads-height-mm-label" for="roads-height-mm">{{ unit_mm }}</label></span>
+        <span class="height-unit"><span aria-hidden="true">≈</span> <input id="roads-height-inches" type="number" step="0.05" aria-labelledby="roads-height-label roads-height-inches-label" aria-describedby="print-heights-help roads-height-error" /> <label id="roads-height-inches-label" for="roads-height-inches">{{ unit_inches }}</label></span>
+        <span id="roads-height-error" class="error-msg" role="alert" hidden></span>
+      </div>
+      <div class="height-input-row">
+        <label id="railways-height-label" for="railways-height-mm">{{ print_height_railways }}:</label>
+        <span class="height-unit"><input id="railways-height-mm" type="number" step="any" aria-labelledby="railways-height-label railways-height-mm-label" aria-describedby="print-heights-help railways-height-error" /> <label id="railways-height-mm-label" for="railways-height-mm">{{ unit_mm }}</label></span>
+        <span class="height-unit"><span aria-hidden="true">≈</span> <input id="railways-height-inches" type="number" step="0.05" aria-labelledby="railways-height-label railways-height-inches-label" aria-describedby="print-heights-help railways-height-error" /> <label id="railways-height-inches-label" for="railways-height-inches">{{ unit_inches }}</label></span>
+        <span id="railways-height-error" class="error-msg" role="alert" hidden></span>
+      </div>
+      <div class="height-input-row">
+        <label id="buildings-height-label" for="buildings-height-mm">{{ print_height_buildings }}:</label>
+        <span class="height-unit"><input id="buildings-height-mm" type="number" step="any" aria-labelledby="buildings-height-label buildings-height-mm-label" aria-describedby="print-heights-help buildings-height-error" /> <label id="buildings-height-mm-label" for="buildings-height-mm">{{ unit_mm }}</label></span>
+        <span class="height-unit"><span aria-hidden="true">≈</span> <input id="buildings-height-inches" type="number" step="0.05" aria-labelledby="buildings-height-label buildings-height-inches-label" aria-describedby="print-heights-help buildings-height-error" /> <label id="buildings-height-inches-label" for="buildings-height-inches">{{ unit_inches }}</label></span>
+        <span id="buildings-height-error" class="error-msg" role="alert" hidden></span>
+      </div>
+      <div class="print-heights-actions">
+        <button id="reset-print-heights" class="btn" type="button">{{ reset_print_heights }}</button>
+      </div>
+    </fieldset>
 
     <div class="row main-row print-scale-row">
       <div class="col col1">
@@ -152,7 +235,7 @@
       </div>
       <div class="col col2">
         <span class="one-to">1 :</span>
-        <input id="scale-input" type="number" value="2400" min="500" max="9999" required />
+        <input id="scale-input" type="number" value="2400" min="500" max="99999" required />
       </div>
     </div>
 
@@ -192,6 +275,8 @@
     </div>
   </div>
 
+  <div id="output"></div>
+
   <div class="row main-row submit-row">
     <input type="submit" id="submit-button" class="large-row green-button"
            value="{{ create_tactile_map }}" data-original-text="{{ create_tactile_map }}"
@@ -202,23 +287,16 @@
     {{ drag_map }}
   </div>
 
-  <div id="map-area-preview-container" class="square-block-container" aria-hidden="true" style="display: none">
-    <div class="dummy">
-      <div id="map-area-preview" class="square-block" frameborder="0" scrolling="no"
-           marginheight="0" marginwidth="0" tabindex="100"></div>
-    </div>
+  <div id="map-area-preview-container" aria-hidden="true" style="display: none">
+    <div id="map-area-preview" tabindex="-1"></div>
   </div>
 
-  <div aria-live="off" class="map-info">
-    <label class="visuallyhidden">{{ map_diameter }}</label>
+  <div aria-live="polite" class="map-info">
+    <span>{{ map_coverage }}:</span>
     <span class="texts">
-      <span class="current-diameter-meters" aria-live="off"></span> {{ meters }}
-      (<span class="current-diameter-yards" aria-live="off"></span> {{ yards }})
+      <span class="current-coverage-meters"></span> {{ meters }}
+      (<span class="current-coverage-yards"></span> {{ yards }})
     </span>
-    <div class="map-info-arrow">
-      <div class="arrow left"></div>
-      <div class="arrow right"></div>
-    </div>
   </div>
 
   <div class="back-to-previous-page-container">

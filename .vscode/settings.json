@@ -1,0 +1,8 @@
+{
+    "makefile.configureOnOpen": false,
+    "java.compile.nullAnalysis.mode": "automatic",
+    "eslint.useFlatConfig": true,
+    "eslint.workingDirectories": [
+        { "directory": "web", "changeProcessCWD": true }
+    ]
+}

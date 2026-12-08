@@ -1,0 +1,30 @@
+{
+  "description": "Synthetic fragmented-road endpoint-location fixture. Preserves 17 visible segments in source order; no network or personal request metadata required.",
+  "zones": {
+    "E": {"kind": "near_edge", "dir": "east"},
+    "NE": {"kind": "part", "dir": "northeast"},
+    "NEC": {"kind": "near_edge", "dir": "northeast"},
+    "SEC": {"kind": "near_edge", "dir": "southeast"}
+  },
+  "segments": [
+    {"osmId": 4294967437541836, "from": "E", "to": "E"},
+    {"osmId": 4294967435547681, "from": "NE", "to": "NE"},
+    {"osmId": 4294967435547746, "from": "NE", "to": "NE"},
+    {"osmId": 4294967301165987, "from": "SEC", "to": "E"},
+    {"osmId": 4294967437541844, "from": "E", "to": "SEC"},
+    {"osmId": 4294967435547675, "from": "NEC", "to": "NEC"},
+    {"osmId": 4294967435547735, "from": "NE", "to": "E"},
+    {"osmId": 4294967435547731, "from": "E", "to": "NE"},
+    {"osmId": 4294967437541842, "from": "SEC", "to": "SEC"},
+    {"osmId": 4294967437541847, "from": "SEC", "to": "SEC"},
+    {"osmId": 4294967435547744, "from": "NE", "to": "NEC"},
+    {"osmId": 4294967435547755, "from": "NEC", "to": "NE"},
+    {"osmId": 4294967437541840, "from": "SEC", "to": "SEC"},
+    {"osmId": 4294967437541828, "from": "SEC", "to": "SEC"},
+    {"osmId": 4294967437541691, "from": "SEC", "to": "SEC"},
+    {"osmId": 4294967435198551, "from": "SEC", "to": "SEC"},
+    {"osmId": 4294967318145065, "from": "SEC", "to": "SEC"}
+  ],
+  "expectedPairs": [["SEC", "E"], ["NE", "E"], ["NE", "NEC"]],
+  "expectedEnglish": "From the south-east corner to near the east edge; From the north-east part to near the east edge; From the north-east part to the north-east corner"
+}

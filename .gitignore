@@ -1,7 +1,12 @@
 *~
 .*.swp
 .~*#
+__pycache__
 /blender*
 /runtime
+/worker-venv/
+/worker-python/
 /ol
-
+.tmp/
+tmp/
+tasks/

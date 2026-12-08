@@ -2,10 +2,10 @@
 
 set -e
 
-BLENDER_DL_URL=http://mirror.cs.umn.edu/blender.org/release/Blender2.78/blender-2.78b-linux-glibc219-x86_64.tar.bz2
+BLENDER_DL_URL=https://download.blender.org/release/Blender2.78/blender-2.78c-linux-glibc219-x86_64.tar.bz2
 BLENDER_VERSION=2.78
 
-# Download Blender. Latest version likely works.
+# Download Blender. Best to keep using the old version.
 blender_basename=$(basename $BLENDER_DL_URL)
 if [[ ! -f $blender_basename ]]; then
     curl -O $BLENDER_DL_URL
@@ -17,16 +17,16 @@ fi
 ln -s ../OSM2World ../blender converter || true
 
 # Install Python modules for AWS
-pip install --target=converter/py-lib/boto3 boto3==1.2.2
+sudo apt install libcairo2 # native library used by the worker's CairoSVG
+bash converter/setup-worker-python.sh
 
 # Install Python modules for Blender scripts
-curl -o /tmp/get-pip.py https://bootstrap.pypa.io/get-pip.py
+curl -o /tmp/get-pip.py https://bootstrap.pypa.io/pip/3.5/get-pip.py
 blender/$BLENDER_VERSION/python/bin/python* /tmp/get-pip.py
 blender/$BLENDER_VERSION/python/bin/pip install --target=blender/$BLENDER_VERSION/python/lib/python3.5/svgwrite svgwrite==1.1.9
 
 sudo pip install xlwt xlrd # for translation file conversions
 sudo pip install awscli
-sudo apt install python3-cairosvg # for SVG to PDF conversion
 
 # Install "jq" and "rename" for install/web-s3.sh
 sudo apt install jq rename
@@ -35,4 +35,3 @@ sudo apt install jq rename
 make osm2world
 
 echo "Finished"
-

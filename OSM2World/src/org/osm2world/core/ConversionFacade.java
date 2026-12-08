@@ -31,7 +31,6 @@ import org.osm2world.core.map_elevation.creation.ZeroInterpolator;
 import org.osm2world.core.map_elevation.data.EleConnector;
 import org.osm2world.core.math.VectorXYZ;
 import org.osm2world.core.math.AxisAlignedBoundingBoxXZ;
-import org.osm2world.core.osm.creation.JOSMFileHack;
 import org.osm2world.core.osm.creation.OsmosisReader;
 import org.osm2world.core.osm.data.OSMData;
 import org.osm2world.core.target.Renderable;
@@ -39,6 +38,7 @@ import org.osm2world.core.target.Target;
 import org.osm2world.core.target.TargetUtil;
 import org.osm2world.core.target.common.material.Materials;
 import org.osm2world.core.util.FaultTolerantIterationUtil;
+import org.osm2world.core.util.TouchMapperProfile;
 import org.osm2world.core.util.FaultTolerantIterationUtil.Operation;
 import org.osm2world.core.util.functions.DefaultFactory;
 import org.osm2world.core.util.functions.Factory;
@@ -217,50 +217,20 @@ public class ConversionFacade {
 			List<WorldModule> worldModules, Configuration config,
 			List<Target<?>> targets)
 			throws IOException {
+
+		long totalStart = TouchMapperProfile.start();
 		
 		if (osmFile == null) {
 			throw new IllegalArgumentException("osmFile must not be null");
 		}
 		
-		OSMData osmData = null;
-		boolean useJOSMHack = false;
-		
-		if (JOSMFileHack.isJOSMGenerated(osmFile)) {
-			useJOSMHack = true;
-		} else {
-			
-			/* try to read file using Osmosis */
-			
-			try {
-				osmData = new OsmosisReader(osmFile).getData();
-			} catch (IOException e) {
-				
-				System.out.println("could not read file," +
-						" trying workaround for files created by JOSM");
-				
-				useJOSMHack = true;
-							
-			}
-			
-		}
-		
-		/* create a temporary "cleaned up" file as workaround for JOSM files */
-		
-		if (useJOSMHack) {
-			
-			File tempFile;
-			try {
-				tempFile = JOSMFileHack.createTempOSMFile(osmFile);
-			} catch (Exception e2) {
-				throw new IOException("could not read OSM file" +
-						" (not even with workaround for JOSM files)", e2);
-			}
-			
-			osmData = new OsmosisReader(tempFile).getData();
-			
-		}
-		
-		return createRepresentations(osmData, worldModules, config, targets);
+		long readOsmStart = TouchMapperProfile.start();
+		OSMData osmData = new OsmosisReader(osmFile).getData();
+		TouchMapperProfile.logMillis("input.read_osmosis_ms", readOsmStart);
+
+		Results results = createRepresentations(osmData, worldModules, config, targets);
+		TouchMapperProfile.logMillis("conversion.from_file_total_ms", totalStart);
+		return results;
 		
 	}
 	
@@ -286,6 +256,8 @@ public class ConversionFacade {
 			List<WorldModule> worldModules, Configuration config,
 			List<Target<?>> targets)
 			throws IOException, BoundingBoxSizeException {
+
+		long totalStart = TouchMapperProfile.start();
 		
 		/* check the inputs */
 		
@@ -311,18 +283,18 @@ public class ConversionFacade {
 		updatePhase(Phase.MAP_DATA);
 		
 		OriginMapProjection mapProjection = mapProjectionFactory.make();
+		long mapProjectionStart = TouchMapperProfile.start();
 		mapProjection.setOrigin(osmData);
+		TouchMapperProfile.logMillis("map_data.map_projection_origin_ms",
+				mapProjectionStart);
 		
 		OSMToMapDataConverter converter = new OSMToMapDataConverter(mapProjection, config);
+		long mapDataCreationStart = TouchMapperProfile.start();
 		MapData mapData = converter.createMapData(osmData);
+		TouchMapperProfile.logMillis("map_data.converter_total_ms",
+				mapDataCreationStart);
 		
 		AxisAlignedBoundingBoxXZ boundary = mapData.getBoundary();
-		System.out.println("Map-boundary:["
-		    + " minX=" + boundary.minX
-		    + " minZ=" + boundary.minZ
-		    + " maxX=" + boundary.maxX
-		    + " maxZ=" + boundary.maxZ
-		    + " ]");
 		
 		/* apply world modules */
 		updatePhase(Phase.REPRESENTATION);
@@ -337,7 +309,10 @@ public class ConversionFacade {
 		
 		WorldCreator moduleManager =
 			new WorldCreator(config, worldModules);
+		long worldModulesStart = TouchMapperProfile.start();
 		moduleManager.addRepresentationsTo(mapData);
+		TouchMapperProfile.logMillis("representation.world_creator_total_ms",
+				worldModulesStart);
 		
 		/* determine elevations */
 		updatePhase(Phase.ELEVATION);
@@ -349,7 +324,9 @@ public class ConversionFacade {
 			eleData = new SRTMData(new File(srtmDir), mapProjection);
 		}
 		
+		long elevationsStart = TouchMapperProfile.start();
 		calculateElevations(mapData, eleData, config);
+		TouchMapperProfile.logMillis("elevation.total_ms", elevationsStart);
 		
 		/* create terrain */
 		updatePhase(Phase.TERRAIN); //TODO this phase may be obsolete
@@ -360,15 +337,19 @@ public class ConversionFacade {
 		boolean underground = config.getBoolean("renderUnderground", true);
 		
 		if (targets != null) {
+			long targetsStart = TouchMapperProfile.start();
 			for (Target<?> target : targets) {
 				TargetUtil.renderWorldObjects(target, mapData, underground);
 				target.finish();
 			}
+			TouchMapperProfile.logMillis("output.targets_render_and_finish_ms",
+					targetsStart);
 		}
 
+		long addressesStart = TouchMapperProfile.start();
 		AddressGatherer.gather(osmData, mapData);
-		
-		System.out.println("Object-infos:[" + ObjectInfoManager.getJsonLine() + "]");
+		TouchMapperProfile.logMillis("output.address_gather_ms", addressesStart);
+		TouchMapperProfile.logMillis("conversion.from_osm_data_total_ms", totalStart);
 		
 		return new Results(mapProjection, mapData, eleData);
 		

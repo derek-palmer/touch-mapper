@@ -29,6 +29,7 @@ import org.osm2world.core.map_data.data.MapData;
 import org.osm2world.core.map_data.data.MapNode;
 import org.osm2world.core.map_data.data.MapWaySegment;
 import org.osm2world.core.map_data.object_info.ObjectInfoManager;
+import org.osm2world.core.map_data.object_info.TouchMapperCategory;
 import org.osm2world.core.map_data.object_info.ObjectType;
 import org.osm2world.core.map_elevation.creation.EleConstraintEnforcer;
 import org.osm2world.core.map_elevation.data.GroundState;
@@ -62,7 +63,8 @@ public class RoadModule extends ConfigurableWorldModule {
 	public void applyTo(MapData grid) {
 		
 		for (MapWaySegment line : grid.getMapWaySegments()) {
-			if (isRoad(line.getTags())) {
+			if (isRoad(line.getTags()) && TouchMapperCategory.roadEnabled(
+					TouchMapperCategory.isPedestrian(line.getTags()))) {
 				if (! isTunnelOrSimilar(line.getTags())) {
 					line.addRepresentation(new Road(line, line.getTags()));
 					ObjectInfoManager.addRoadSegment(line);
@@ -72,7 +74,8 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		for (MapArea area : grid.getMapAreas()) {
 				
-			if (isRoad(area.getTags())) {
+			if (isRoad(area.getTags()) && TouchMapperCategory.roadEnabled(
+					TouchMapperCategory.isPedestrian(area.getTags()))) {
 				if (! isTunnelOrSimilar(area.getTags())) {
 					List<VectorXZ> coords = new ArrayList<VectorXZ>();
 					for (MapNode node : area.getBoundaryNodes()) {
@@ -87,6 +90,7 @@ public class RoadModule extends ConfigurableWorldModule {
 		}
 
 		for (MapNode node : grid.getMapNodes()) {
+			if (!TouchMapperCategory.roadEnabled(TouchMapperCategory.isPedestrian(node))) continue;
 
 			TagGroup tags = node.getOsmNode().tags;
 			
@@ -120,7 +124,9 @@ public class RoadModule extends ConfigurableWorldModule {
 
 	public static final boolean isTunnelOrSimilar(TagGroup tags) {
 		if (tags.containsKey("tunnel")
-				&& !"no".equals(tags.getValue("tunnel"))) {
+				&& !"no".equals(tags.getValue("tunnel"))
+				/* Touch Mapper: keep building passages as tactilely continuous roads. */
+				&& !"building_passage".equals(tags.getValue("tunnel"))) {
 			return true;
 		};
 		if (tags.containsKey("indoor")
@@ -133,7 +139,9 @@ public class RoadModule extends ConfigurableWorldModule {
 	private static boolean isRoad(TagGroup tags) {
 		if (tags.containsKey("highway")
 				&& !tags.contains("highway", "construction")
-				&& !tags.contains("highway", "proposed")) {
+				&& !tags.contains("highway", "proposed")
+				/* Touch Mapper: do not materialize explicitly proposed bridges as tactile roads. */
+				&& !tags.contains("bridge", "proposed")) {
 			return true;
 		} else {
 			return tags.contains("railway", "platform")
@@ -149,7 +157,7 @@ public class RoadModule extends ConfigurableWorldModule {
 //		return tags.contains(new Tag("highway","steps"));
 	}
 
-	// See also ObjTarget.isPath()
+	// See also TouchMapperCategory.isPedestrian()
 	private static boolean isPath(TagGroup tags) {
 		if (tags.contains("man_made", "pier")
 				|| tags.contains("man_made", "breakwater")) {
